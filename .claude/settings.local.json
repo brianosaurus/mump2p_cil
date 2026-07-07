@@ -27,7 +27,8 @@
       "Bash(grep -iB1 -A6 frankfurt ~/.ssh/config)",
       "Bash(ssh -o ConnectTimeout=15 frankfurt 'echo \"=== host ===\"; hostname; echo \"=== memeorator dir ===\"; ls -d ~/memeorator 2>/dev/null || echo NO_DIR; echo \"=== running bot procs ===\"; pgrep -af \"bc_live.py\" || echo \"none running\"; echo \"=== tmux/screen ===\"; tmux ls 2>/dev/null; screen -ls 2>/dev/null | head; echo \"=== git state ===\"; cd ~/memeorator 2>/dev/null && git rev-parse --short HEAD 2>/dev/null && git status -s | head; echo \"=== .env has SHRED_ENDPOINT? ===\"; grep -c \"^SHRED_ENDPOINT=\" ~/memeorator/.env 2>/dev/null; echo \"=== venv python ===\"; ls ~/venv/bin/python3 2>/dev/null || echo NO_VENV')",
       "Bash(scp -q frankfurt:/home/ubuntu/memeorator/bc_live.py /tmp/bc_live.remote.py)",
-      "Bash(scp -q bc_live.py frankfurt:/home/ubuntu/memeorator/bc_live.py)"
+      "Bash(scp -q bc_live.py frankfurt:/home/ubuntu/memeorator/bc_live.py)",
+      "Bash(git filter-repo *)"
     ]
   }
 }
