@@ -4,74 +4,58 @@ on:
   push:
     tags:
       - 'v*'
-      - 'v*.*.*-rc*'
 
 jobs:
-  build-and-test:
-    name: Build and test
-    runs-on: ubuntu-latest
-    env:
-      DOMAIN: ${{ secrets.AUTH0_DOMAIN }}
-      CLIENT_ID: ${{ secrets.AUTH0_CLIENT_ID }}
-      AUDIENCE: ${{ secrets.AUTH0_AUDIENCE }}
-      SERVICE_URL: ${{ secrets.SERVICE_URL }}
-
+  build:
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            asset: mump2p-linux
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            asset: mump2p-mac
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Go
-        uses: actions/setup-go@v5
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          go-version: '1.24'
-
-      - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@v7
-        with:
-          version: latest
-          args: --timeout 5m
-
-      - name: Test
-        run: make test 
-
+          targets: ${{ matrix.target }}
+      - name: Install protoc (linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
+      - name: Install protoc (macos)
+        if: runner.os == 'macOS'
+        run: brew install protobuf
       - name: Build
-        run: |
-          make build \
-            DOMAIN="${DOMAIN}" \
-            CLIENT_ID="${CLIENT_ID}" \
-            AUDIENCE="${AUDIENCE}" \
-            SERVICE_URL="${SERVICE_URL}"
-
-      - name: Upload Build Artifacts
-        uses: actions/upload-artifact@v4
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Rename binary
+        run: cp target/${{ matrix.target }}/release/mump2p ${{ matrix.asset }}
+      - uses: actions/upload-artifact@v4
         with:
-          name: cli-binaries
-          path: dist/
+          name: ${{ matrix.asset }}
+          path: ${{ matrix.asset }}
           retention-days: 1
 
   release:
     name: Create Release
-    needs: build-and-test
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download Build Artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: cli-binaries
-          path: dist/
-
-      - name: Setup GitHub CLI
-        run: |
-          gh --version || (sudo apt-get update && sudo apt-get install -y gh)
-
-      - name: Auth GH CLI using PAT 
-        run: echo "${{ secrets.RELEASE_GH_TOKEN }}" | gh auth login --with-token
-
+          path: dist
+          merge-multiple: true
       - name: Create Release
-        run: make release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "Release ${GITHUB_REF_NAME}" \
+            --generate-notes \
+            dist/mump2p-linux dist/mump2p-mac
